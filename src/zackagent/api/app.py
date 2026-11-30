@@ -33,6 +33,7 @@ def create_app(
     store: RunStore,
     default_model: str | None = None,
     max_steps: int = 8,
+    max_tool_calls: int = 32,
     system_prompt: str | None = None,
     hardware_provider: Callable[[], HardwareProfile] = detect_hardware,
 ) -> FastAPI:
@@ -61,7 +62,12 @@ def create_app(
     def run_agent(request: RunRequest) -> dict:
         model = request.model or default_model
         runtime = AgentRuntime(
-            provider, tools, model=model, system_prompt=system_prompt, max_steps=max_steps
+            provider,
+            tools,
+            model=model,
+            system_prompt=system_prompt,
+            max_steps=max_steps,
+            max_tool_calls=max_tool_calls,
         )
         try:
             result = runtime.run(request.input)
@@ -111,4 +117,5 @@ def build_default_app(settings: Settings | None = None) -> FastAPI:
         store=RunStore(settings.db_path),
         default_model=settings.default_model,
         max_steps=settings.max_agent_steps,
+        max_tool_calls=settings.max_tool_calls,
     )

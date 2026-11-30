@@ -7,10 +7,8 @@ to opt out deliberately (e.g. a home server on the LAN).
 
 from __future__ import annotations
 
-import ipaddress
 import json
 from typing import Any
-from urllib.parse import urlparse
 
 import httpx
 
@@ -22,18 +20,9 @@ from zackagent.llm.base import (
     ToolCall,
     ToolSpec,
 )
+from zackagent.netutil import is_loopback_url
 
-
-def is_loopback_url(url: str) -> bool:
-    host = urlparse(url).hostname
-    if host is None:
-        return False
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
+__all__ = ["OllamaProvider", "is_loopback_url"]
 
 
 class OllamaProvider(LLMProvider):

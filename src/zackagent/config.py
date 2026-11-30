@@ -29,6 +29,7 @@ class Settings:
     default_model: str = "llama3.1:8b"
     allow_remote_llm: bool = False
     max_agent_steps: int = 8
+    max_tool_calls: int = 32
 
     @property
     def db_path(self) -> Path:
@@ -45,4 +46,5 @@ class Settings:
             default_model=os.environ.get("ZACKAGENT_MODEL", defaults.default_model),
             allow_remote_llm=_env_bool("ZACKAGENT_ALLOW_REMOTE_LLM", defaults.allow_remote_llm),
             max_agent_steps=int(os.environ.get("ZACKAGENT_MAX_STEPS", defaults.max_agent_steps)),
+            max_tool_calls=int(os.environ.get("ZACKAGENT_MAX_TOOL_CALLS", defaults.max_tool_calls)),
         )

@@ -2,11 +2,17 @@
 
 Data stays in a single local file. A new connection is opened per operation,
 which keeps the store safe to use from FastAPI's worker threads.
+
+File permissions (POSIX only): the database file is forced to 0600 and a data
+directory created by this module is 0700, independent of the process umask.
+A directory that already existed is left untouched. On Windows no explicit
+ACLs are set; protection relies on the user profile directory's ACLs.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import uuid
 from contextlib import closing
@@ -36,10 +42,30 @@ CREATE TABLE IF NOT EXISTS run_events (
 """
 
 
+_POSIX = os.name == "posix"
+_DIR_MODE = 0o700
+_FILE_MODE = 0o600
+
+
+def _prepare_private_file(path: Path) -> None:
+    parent = path.parent
+    if not parent.exists():
+        parent.mkdir(parents=True, mode=_DIR_MODE, exist_ok=True)
+        if _POSIX:
+            os.chmod(parent, _DIR_MODE)  # mkdir's mode is reduced by umask
+    if _POSIX:
+        # Create the file ourselves so SQLite never creates it with umask
+        # defaults (typically 0644). SQLite copies the main file's mode to its
+        # journal/WAL files.
+        fd = os.open(path, os.O_CREAT | os.O_RDWR, _FILE_MODE)
+        os.close(fd)
+        os.chmod(path, _FILE_MODE)  # also tighten a pre-existing file
+
+
 class RunStore:
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        _prepare_private_file(self.db_path)
         with closing(self._connect()) as conn, conn:
             conn.executescript(_SCHEMA)
 

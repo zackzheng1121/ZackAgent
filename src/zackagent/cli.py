@@ -4,10 +4,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections.abc import Sequence
 
 from zackagent.config import Settings
 from zackagent.hardware import detect_hardware
+from zackagent.netutil import is_loopback_host
+
+NON_LOOPBACK_WARNING = (
+    "WARNING: binding to non-loopback address {host!r}. The API has no "
+    "authentication yet; anyone who can reach this address can run the agent "
+    "and read stored runs. Do not expose it to untrusted networks."
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -25,18 +33,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(detect_hardware().to_dict(), indent=2, ensure_ascii=False))
         return 0
 
-    if args.command == "serve":  # pragma: no cover - starts a server
-        import uvicorn
-
-        from zackagent.api import build_default_app
-
-        uvicorn.run(
-            build_default_app(settings),
-            host=args.host or settings.api_host,
-            port=args.port or settings.api_port,
-        )
+    if args.command == "serve":
+        host = args.host or settings.api_host
+        warn_if_exposed(host)
+        _serve(settings, host, args.port or settings.api_port)
         return 0
     return 1  # pragma: no cover
+
+
+def warn_if_exposed(host: str) -> bool:
+    """Print a warning to stderr if ``host`` is not loopback. Returns True if warned."""
+    if is_loopback_host(host):
+        return False
+    print(NON_LOOPBACK_WARNING.format(host=host), file=sys.stderr)
+    return True
+
+
+def _serve(settings: Settings, host: str, port: int) -> None:  # pragma: no cover - starts a server
+    import uvicorn
+
+    from zackagent.api import build_default_app
+
+    uvicorn.run(build_default_app(settings), host=host, port=port)
 
 
 if __name__ == "__main__":  # pragma: no cover

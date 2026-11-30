@@ -90,3 +90,20 @@ def test_provider_failure_maps_to_gateway_errors(tmp_path):
     assert client.get("/models").status_code == 503
     assert client.post("/agent/run", json={"input": "hi"}).status_code == 502
     assert client.get("/runs").json() == []
+
+
+def test_max_tool_calls_is_enforced_through_api(tmp_path):
+    calls = []
+    registry = ToolRegistry()
+    registry.register(Tool("ping", "d", lambda: calls.append(1) or "pong"))
+    burst = Message("assistant", "", tool_calls=[ToolCall("ping", {})] * 5)
+    app = create_app(
+        provider=ScriptedProvider([burst]),
+        tools=registry,
+        store=RunStore(tmp_path / "db.sqlite3"),
+        max_tool_calls=2,
+        hardware_provider=lambda: PROFILE,
+    )
+    body = TestClient(app).post("/agent/run", json={"input": "x"}).json()
+    assert body["stop_reason"] == "max_tool_calls"
+    assert len(calls) == 2
